@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta name="description" content="">
+    <meta name="author" content="">
+
+    <title>Crime Data Client</title>
+
+    <!-- Bootstrap core CSS -->
+    <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/css/bootstrap.min.css" integrity="sha384-Gn5384xqQ1aoWXA+058RXPxPg6fy4IWvTNh0E263XmFcJlSAwiGgFAW/dAiS6JXm" crossorigin="anonymous">
+
+    <!-- Custom styles for this template -->
+    <link href="https://getbootstrap.com/docs/4.0/examples/starter-template/starter-template.css" rel="stylesheet">
+  </head>
+
+  <body>
+
+    <nav class="navbar navbar-expand-md navbar-dark bg-dark fixed-top">
+      <a class="navbar-brand" href="#">NSW Crime Data Import and Publication Service</a>
+    </nav>
+
+    <main role="main" class="container">
+
+      <h2>Authentication details</h2>
+      <form method="POST">
+      	<div class="form-group row">
+      		<label for="username" class="col-sm-2 col-form-label">Username:</label>
+      		<div class="col-sm-4">
+            <input type="text" class="form-control" id="username">
+          </div>
+      	</div>
+        <div class="form-group row">
+          <label for="password" class="col-sm-2 col-form-label">Password:</label>
+          <div class="col-sm-4">
+            <input type="password" class="form-control" id="password">
+          </div>
+          <div class="col-sm-2">
+            <button type="button" id="auth_button" class="btn btn-outline-primary" onclick="auth()">Authorise</button>
+          </div>
+        </div>
+        <h2>LGA Data Import (POST operation)</h2>
+        <div class="form-group row">
+      		<label for="lga_name" class="col-sm-2 col-form-label">LGA name:</label>
+      		<div class="col-sm-4">
+            <input type="text" class="form-control" id="lga_name">
+          </div>
+          <div class="col-sm-2">
+            <button type="button" class="btn btn-outline-primary" onclick="post_lga_name()">Run</button>
+          </div>
+      	</div>
+        <div class="form-group row">
+          <label for="postcode" class="col-sm-2 col-form-label">Postcode:</label>
+          <div class="col-sm-4">
+            <input type="text" class="form-control" id="postcode">
+          </div>
+          <div class="col-sm-2">
+            <button type="button" class="btn btn-outline-primary" onclick="import_postcode()">Run</button>
+          </div>
+        </div>
+      </form>
+      <br>
+      <div id="importResponse">
+      </div>
+      <br>
+      <form>
+        <div class="row">
+          <h2>GET the collection (All current entries in database)</h2>
+        </div>
+        <div class="form-group form-check">
+          <input type="checkbox" class="form-check-input" id="jsonCheck1">
+          <label class="form-check-label" for="jsonCheck1">Content Negotiation Option (JSON?)</label>
+        </div>
+        <button type="button" class="btn btn-outline-primary" onclick="get_collection()">Get Collection</button>
+      </form>
+      
+      <div id="listCollection">
+      </div>
+      <br>
+      <div class="row">
+        <h2>GET a single LGA crime statistics data (GET a single entry)</h2>
+        <label for="entry_id" class="col-sm-3 col-form-label">Id of data entry:</label>
+          <div class="col-sm-4">
+            <input type="text" class="form-control" id="entry_id">
+          </div>
+          <br><br>
+        <div class="form-group form-check">
+          <input type="checkbox" class="form-check-input" id="jsonCheck2">
+          <label class="form-check-label" for="jsonCheck2">Content Negotiation Option (JSON?)</label>
+        </div>
+        <button type="button" class="btn btn-outline-primary" onclick="get_entry()">Get Entry</button>
+      </div>
+      <div id="singleEntry">
+      </div>
+      <br><br>
+      <div class="table-responsive">
+        <table class="table table-bordered table-sm">
+          <tbody id="tableEntry">
+          </tbody>
+        </table>
+      </div>
+      <br>
+
+    </main><!-- /.container -->
+
+    <!-- Bootstrap core JavaScript
+    ================================================== -->
+    <!-- Placed at the end of the document so the pages load faster -->
+    <!-- <script src="https://code.jquery.com/jquery-3.2.1.min.js"></script> -->
+    <script
+  src="https://code.jquery.com/jquery-3.3.1.min.js"
+  integrity="sha256-FgpCb/KJQlLNfOu91ta32o/NMZxltwRo8QtmkMRdAu8="
+  crossorigin="anonymous"></script>
+    <!-- <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.12.9/umd/popper.min.js" integrity="sha384-ApNbgh9B+Y1QKtv3Rn7W3mgPxhU9K/ScQsAP7hUibX39j7fakFPskvXusvfa0b4Q" crossorigin="anonymous"></script>
+    <script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/js/bootstrap.min.js" integrity="sha384-JZR6Spejh4U02d8jOt6vLEHfe/JQGiRRSQQxSfFWpi1MquVdAyjUar5+76PVCmYl" crossorigin="anonymous"></script> -->
+    <script>
+      var auth_token = 'a'
+      var lga_group = []
+      function json(response) {
+        return response.json()
+      }
+
+      
+      function auth() {
+        var button_change = document.getElementById("auth_button")
+        const url='http://127.0.0.1:5000/auth?username=' + document.getElementById('username').value + '&password=' + document.getElementById('password').value;
+        fetch(url)
+        .then(function(response) {
+          if (!response.ok) {
+            console.log('There was a problem. Status code: ' + response.status);
+            button_change.className = "btn btn-danger"
+            button_change.innerHTML = "Not Authorised"
+            return response;
+          }
+          else {
+            response.json().then(function(data) {
+              // console.log(data.token);
+              auth_token = data.token;
+              button_change.className = "btn btn-success"
+              button_change.innerHTML = "Authorised"
+            })
+          }
+        })
+      }
+
+
+      function get_collection() {
+        const url = 'http://127.0.0.1:5000/crime_collection';
+        parent_tag = document.getElementById("listCollection");
+        parent_tag.innerHTML = ''
+        var content_type = ''
+        if (document.getElementById('jsonCheck1').checked == false) {
+          content_type = 'application/atom+xml'
+        }
+        else {
+          content_type = 'application/json'
+        }
+        let ul = document.createElement('ul');
+        let area = document.createElement('text');
+        fetch(url, {method: 'GET', headers: {"AUTH-TOKEN" : auth_token, "Content-Type" : content_type}})
+        // fetch(url)
+        .then(function(response) {
+          if (!response.ok) {
+            console.log('There was a problem. Status code: ' + response.status);
+            return;
+          }
+        
+        if (content_type == "application/atom+xml"){
+        console.log('a next');
+        // a = $.parseXML(response)
+        // area.innerHTML = (response)
+        console.log(response);
+        parent_tag.innerHTML = "Response type: cors, see xml in preview of request on network tab of developer tools, or pycharm print in console."
+        }
+        if (content_type == "application/json"){
+        (response.json().then(function(response) {
+          for(i=0; i<response.length; i++){
+            let lgaName = document.createElement('li');
+            // var obj = JSON.parse(response[i]);
+            lgaName.innerHTML = "<ul><li>id: " + '"' + response[i].id + '"' + "</li><li>lga: " + '"' + response[i].lga + '"' + "</li><li>updated: " + '"' + response[i].updated + '"' + "</li></ul>";
+            ul.appendChild(lgaName);
+            console.log(response[i]);
+          }})
+        )};
+        parent_tag.appendChild(ul);
+        });
+      }
+
+
+      function get_entry() {
+        var content_type = ''
+        const url = 'http://127.0.0.1:5000/crime_stats/' + document.getElementById('entry_id').value;
+        parent_tag = document.getElementById("singleEntry");
+        table_tag = document.getElementById("tableEntry");
+        parent_tag.innerHTML = ''
+        table_tag.innerHTML = ''
+        if (document.getElementById('jsonCheck2').checked == false) {
+          content_type = 'application/atom+xml'
+        }
+        else {
+          content_type = 'application/json'
+        }
+        fetch(url, {method: 'GET', headers: {"AUTH-TOKEN" : auth_token, "Content-Type" : content_type}})
+        .then(function(response) {
+          if (response.status !== 200) {
+            console.log('There was a problem. Status code: ' + response.status);
+            parent_tag.innerHTML = 'Not found. Status code: ' + response.status
+            return;
+          }
+          if (content_type == 'application/atom+xml'){
+            parent_tag.innerHTML = "Response type: cors, see xml in preview of request on network tab of developer tools."
+            return;
+          }
+          console.log(response)
+        response.json().then(function(response) {
+          console.log(response);
+          let newData = document.createElement('div');
+          newData.innerHTML = ("id: " + '"' + response.id + '"' +"<br>" + "lga: " + '"' + response.lga + '"' + "<br>" + "updated: " + '"' + response.updated + '"' + "<br>");
+          for(i=0; i<response.content.length; i++){
+            let table = document.createElement('tr');
+            table.innerHTML = ("<td>" + response.content[i].A + "</td>" + "<td>" + response.content[i].B + "</td>" + "<td>" + response.content[i].C + "</td>" + "<td>" + response.content[i].D + "</td>" + "<td>" + response.content[i].E + "</td>" + "<td>" + response.content[i].F + "</td>" + "<td>" + response.content[i].G + "</td>" + "<td>" + response.content[i].H + "</td>" + "<td>" + response.content[i].I + "</td>" + "<td>" + response.content[i].J + "</td>" + "<td>" + response.content[i].K + "</td>" + "<td>" + response.content[i].L + "</td>" + "<td>" + response.content[i].M + "</td>" + "<td>" + response.content[i].N + "</td>" + "<td>" + response.content[i].O + "</td>");
+            table_tag.appendChild(table);
+          }
+          parent_tag.appendChild(newData);
+        });
+        });
+      }
+
+      function post_lga_name() {
+        const url = 'http://127.0.0.1:5000/crime_stats';
+        parent_tag = document.getElementById("importResponse");
+        parent_tag.innerHTML = ''
+        let newData = document.createElement('div');
+        fetch(url, {
+          method: 'POST',
+          headers: {"AUTH-TOKEN" : auth_token, "Content-Type" : "application/x-www-form-urlencoded; charset=UTF-8"},
+          body: 'lgaName=' + document.getElementById('lga_name').value
+        })
+        .then(function(response) {
+          if (!response.ok) {
+            console.log('There was a problem. Status code: ' + response.status);
+            newData.innerHTML = ("Not Found, Error: 404")
+            parent_tag.appendChild(newData);
+            return;
+          }
+          else{
+            response.json().then(function (data) {
+            newData.innerHTML = ("author: " + '"' + data.author + '"' +"<br>" + "id: " + '"' + data.id + '"' +"<br>" + "title: " + '"' + data.title + '"' + "<br>" + "updated: " + '"' + data.updated + '"' + "<br>");
+            console.log('Request succeeded', data);
+            parent_tag.appendChild(newData);
+            }
+            )
+          }
+        })
+      }
+
+
+      function multiple_lga() {
+        const url = 'http://127.0.0.1:5000/crime_stats';
+        parent_tag = document.getElementById("importResponse");
+        parent_tag.innerHTML = ''
+        fetch(url, {
+          method: 'POST',
+          headers: {"AUTH-TOKEN" : auth_token, "Content-Type" : "application/x-www-form-urlencoded; charset=UTF-8"},
+          body: 'lgaName=' + lga_group
+        })
+        .then(json)
+        .then(function (data) {
+          for(i=0; i<data.length; i++){
+            let newData = document.createElement('div');
+            newData.innerHTML = ('author: "admin"' +"<br>" + "id: " + '"' + data[i].id + '"' +"<br>" + "title: " + '"' + data[i].lga + ' Crime Stats"' + "<br>" + "updated: " + '"' + data[i].updated + '"' + "<br>");
+            console.log('Request succeeded', data);
+            parent_tag.appendChild(newData);
+          }
+        })
+        .catch(function (error) {
+          console.log('Request failed', error);
+        });
+      }
+
+
+      function import_postcode() {
+        const url = 'http://127.0.0.1:5000/crime_stats';
+        parent_tag = document.getElementById("importResponse");
+        parent_tag.innerHTML = ''
+        fetch(url, {
+          method: 'POST',
+          headers: {"AUTH-TOKEN" : auth_token, "Content-Type" : "application/x-www-form-urlencoded; charset=UTF-8"},
+          body: 'postcode=' + document.getElementById('postcode').value
+        })
+        .then(function(response) {
+          if (!response.ok) {
+            console.log('There was a problem. Status code: ' + response.status);
+            newData.innerHTML = ("Not Found, Error: 404")
+            parent_tag.appendChild(newData);
+            return;
+          }
+          else{
+            response.json().then(function (data) {
+            console.log(data);
+            if (data.length == 0) {
+              parent_tag.innerHTML = "Not Found, Error: 404"
+              return;
+            }
+            lga_group = data;
+            multiple_lga();
+            });
+          }
+        })
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,9 @@
+werkzeug
+itsdangerous
+simplejson
+xlrd
+flask
+flask-restful
+mongoengine
+python-simplexml
+flask_cors
